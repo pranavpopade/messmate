@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mess Staff Dashboard — MessMate</title>
+  <meta name="description" content="Live headcount, 7-day skip chart, waste-saving calculator, student responses and the daily report for PCCOE Boys Hostel Mess.">
+  <script>
+    // Apply the saved theme before first paint
+    (function () {
+      try {
+        var t = localStorage.getItem("messmate.theme") || "light";
+        document.documentElement.setAttribute("data-theme", t.replace(/"/g, ""));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="staff">
+
+  <!-- ============ Shared navbar ============ -->
+  <header class="navbar">
+    <div class="container navbar__inner">
+      <a class="brand" href="index.html">
+        <span class="brand__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.4" stroke="#ffffff" stroke-width="1.8"/>
+            <path d="M12 7.4c3.1 1 4.2 3.5 3.3 6.2-2.9.6-5.3-.8-5.9-3.5" fill="#f97316"/>
+          </svg>
+        </span>
+        MessMate<span class="brand__dot">.</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <ul class="nav__links" id="navLinks">
+          <li><a class="nav__link" href="index.html" data-page="home">Home</a></li>
+          <li><a class="nav__link" href="student.html" data-page="student">Student Panel</a></li>
+          <li><a class="nav__link" href="staff.html" data-page="staff">Mess Staff</a></li>
+          <li><a class="nav__link" href="about.html" data-page="about">About</a></li>
+        </ul>
+        <button class="theme-toggle" id="btnTheme" type="button" aria-label="Switch to dark mode">🌙</button>
+        <button class="nav__burger" id="btnBurger" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks">
+          <span></span><span></span><span></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+
+      <!-- ============ Password gate (demo password: mess123) ============ -->
+      <section class="gate" id="gateCard" aria-labelledby="gateTitle">
+        <div class="card card__notch">
+          <span class="eyebrow">Staff only · restricted</span>
+          <h1 class="section-title" id="gateTitle">Mess Staff Dashboard</h1>
+          <p class="text-muted">Enter the mess supervisor's password to see live headcounts and cook quantities.</p>
+
+          <form class="form-grid" id="gateForm" novalidate>
+            <label class="field">
+              <span class="field__label">Password</span>
+              <input class="input mono" type="password" name="password" id="staffPassword" placeholder="••••••" autocomplete="current-password">
+              <span class="field__error"></span>
+            </label>
+            <button class="btn btn--primary btn--block" type="submit">Unlock dashboard</button>
+            <p class="form-status" id="gateStatus" role="status" aria-live="polite"></p>
+            <p class="form-note">Demo password: <strong class="mono">mess123</strong> (checked in JavaScript, remembered for this browser session).</p>
+          </form>
+        </div>
+      </section>
+
+      <!-- ============ Dashboard ============ -->
+      <section id="dashboard" hidden aria-labelledby="dashTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">PCCOE Boys Hostel Mess · Pune</span>
+            <h1 class="section-title" id="dashTitle">Live kitchen headcount</h1>
+            <p class="text-muted" id="headcountNote">—</p>
+          </div>
+          <div class="tool-row">
+            <span class="chip">Buffer ×1.1</span>
+            <button class="btn btn--danger btn--sm" type="button" id="btnResetDemo">Reset demo data</button>
+          </div>
+        </div>
+        <p class="form-status mb-2" id="resetStatus" role="status" aria-live="polite"></p>
+
+        <!-- Date + meal controls drive every figure below -->
+        <div class="controls">
+          <label class="field">
+            <span class="field__label">Serving date</span>
+            <input class="input mono" type="date" id="staffDate">
+          </label>
+          <label class="field">
+            <span class="field__label">Meal</span>
+            <select class="select" id="staffMeal">
+              <option value="breakfast">Breakfast · 07:30</option>
+              <option value="lunch" selected>Lunch · 13:00</option>
+              <option value="snacks">Snacks · 17:00</option>
+              <option value="dinner">Dinner · 20:30</option>
+            </select>
+          </label>
+          <div class="tool-row" style="flex:1 1 260px;">
+            <button class="btn btn--accent" type="button" id="btnReport">Download today's report</button>
+            <span class="form-status" id="reportStatus" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <!-- Big stat cards -->
+        <div class="dash-grid">
+          <article class="dash-card">
+            <span class="dash-card__num" id="cardTotal">0</span>
+            <span class="dash-card__label">Registered students</span>
+            <p class="dash-card__sub">On the roster for this mess</p>
+          </article>
+          <article class="dash-card dash-card--skip">
+            <span class="dash-card__num" id="cardSkip">0</span>
+            <span class="dash-card__label">Skipping this meal</span>
+            <p class="dash-card__sub">Coupons handed back</p>
+          </article>
+          <article class="dash-card">
+            <span class="dash-card__num" id="cardEat">0</span>
+            <span class="dash-card__label">Eating this meal</span>
+            <p class="dash-card__sub">Expected at the counter</p>
+          </article>
+          <article class="dash-card dash-card--cook">
+            <span class="dash-card__num" id="cardCook">0</span>
+            <span class="dash-card__label">Cook this many plates</span>
+            <p class="dash-card__sub">Eating × 1.1 safety buffer</p>
+          </article>
+        </div>
+
+        <div class="split split--wide mb-2">
+          <!-- CSS bar chart (divs only) -->
+          <article class="card" aria-labelledby="chartTitle">
+            <div class="tool-row">
+              <h2 id="chartTitle" style="font-size:1.1rem; margin:0;">Meals skipped</h2>
+              <span class="chip">Last 7 days</span>
+            </div>
+            <p class="text-muted" id="chartNote" style="font-size:0.88rem; margin:8px 0 0;">—</p>
+            <div class="chart-wrap">
+              <div class="chart" id="chart"><!-- bars built by script.js --></div>
+            </div>
+          </article>
+
+          <!-- Waste-saving calculator -->
+          <article class="card" aria-labelledby="calcTitle">
+            <h2 id="calcTitle" style="font-size:1.1rem;">Waste-saving calculator</h2>
+            <p class="text-muted" style="font-size:0.9rem;">Change a value and every figure updates instantly.</p>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field__label">Average food per plate <span class="field__hint">grams</span></span>
+                <input class="input mono" type="number" id="gPerPlate" min="50" max="2000" step="10" value="350">
+              </label>
+              <label class="field">
+                <span class="field__label">Cost per plate <span class="field__hint">₹</span></span>
+                <input class="input mono" type="number" id="costPerPlate" min="1" max="1000" step="5" value="40">
+              </label>
+            </div>
+
+            <div class="perforated">
+              <div class="tool-row" style="justify-content:space-between;">
+                <div>
+                  <span class="dash-card__label">This week</span>
+                  <strong class="mono" style="font-size:1.35rem;"><span id="saveWeekKg">0</span> kg</strong>
+                  <span class="text-muted"> · ₹<span id="saveWeekRs">0</span></span>
+                </div>
+                <div>
+                  <span class="dash-card__label">This month</span>
+                  <strong class="mono" style="font-size:1.35rem;"><span id="saveMonthKg">0</span> kg</strong>
+                  <span class="text-muted"> · ₹<span id="saveMonthRs">0</span></span>
+                </div>
+              </div>
+              <p class="text-muted" id="saveNote" style="font-size:0.84rem; margin:12px 0 0;">—</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- Student responses table -->
+        <article class="card mb-2" aria-labelledby="respTitle">
+          <div class="tool-row">
+            <div>
+              <h2 id="respTitle" style="font-size:1.1rem; margin-bottom:2px;">Student responses</h2>
+              <span class="text-muted" id="respCount" style="font-size:0.86rem;">0 responses</span>
+            </div>
+            <div class="table-tools">
+              <label class="field" style="margin:0;">
+                <span class="visually-hidden">Search by name or room</span>
+                <input class="input" type="search" id="searchName" placeholder="Search name or room…">
+              </label>
+              <label class="check">
+                <input type="checkbox" id="onlySkipping">
+                Skipping only
+              </label>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table>
+              <caption class="visually-hidden">Meal choices of every registered student for the selected date and meal</caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Student ID</th>
+                  <th scope="col">Choice</th>
+                </tr>
+              </thead>
+              <tbody id="respBody"><!-- rows built by script.js --></tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Menu editor (changes appear on the Home page) -->
+        <article class="card" aria-labelledby="menuEditTitle">
+          <span class="eyebrow">Menu board</span>
+          <h2 id="menuEditTitle" style="font-size:1.1rem;">Edit the menu for a day</h2>
+          <p class="text-muted" style="font-size:0.9rem;">Separate dishes with commas. Saving updates the Home page immediately.</p>
+
+          <form class="form-grid" id="menuForm" novalidate>
+            <label class="field">
+              <span class="field__label">Date</span>
+              <input class="input mono" type="date" id="menuDate" required>
+            </label>
+            <div class="form-row">
+              <label class="field">
+                <span class="field__label">Breakfast</span>
+                <input class="input" type="text" name="breakfast" placeholder="Kanda Poha, Milk">
+              </label>
+              <label class="field">
+                <span class="field__label">Lunch</span>
+                <input class="input" type="text" name="lunch" placeholder="Veg Pulao, Dal Tadka">
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span class="field__label">Snacks</span>
+                <input class="input" type="text" name="snacks" placeholder="Samosa, Masala Chai">
+              </label>
+              <label class="field">
+                <span class="field__label">Dinner</span>
+                <input class="input" type="text" name="dinner" placeholder="Paneer Butter Masala, Roti">
+              </label>
+            </div>
+            <div class="tool-row">
+              <button class="btn btn--primary" type="submit">Save menu</button>
+              <span class="form-status" id="menuStatus" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============ Shared footer ============ -->
+  <footer class="footer">
+    <div class="container footer__grid">
+      <div>
+        <p class="footer__brand">MessMate.</p>
+        <p class="footer__tag">Skip a meal, save a meal. A waste-reduction project for PCCOE Boys Hostel Mess, Pune.</p>
+      </div>
+      <div>
+        <h4>Pages</h4>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="student.html">Student Panel</a></li>
+          <li><a href="staff.html">Mess Staff</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Mess timings</h4>
+        <ul class="mono">
+          <li>Breakfast · 07:30</li>
+          <li>Lunch · 13:00</li>
+          <li>Snacks · 17:00</li>
+          <li>Dinner · 20:30</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <ul>
+          <li>Mess Office, Block C</li>
+          <li>PCCOE, Ravet, Pune 412101</li>
+          <li><a href="about.html">Suggest a feature</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer__bottom">
+      <span>© <span id="year">2026</span> MessMate · Mini Project</span>
+      <span>HTML · CSS · Vanilla JS · localStorage</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
